@@ -805,12 +805,14 @@
                 foto: document.getElementById("foto").value || ""
             };
 
-            fetch(APPS_SCRIPT_URL, {
+            (editando ? comprobarSoporteAcciones() : Promise.resolve())
+            .then(() => fetch(APPS_SCRIPT_URL, {
                 method: "POST",
                 mode: "no-cors",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(datos)
-            }).then(() => editando ? verificarActualizacion(datos) : Promise.resolve())
+            }))
+            .then(() => editando ? verificarActualizacion(datos) : Promise.resolve())
             .then(() => {
                 alert(editando
                     ? "¡Cambios guardados!"
@@ -834,6 +836,21 @@
                 .then(response => {
                     if (!response.ok) throw new Error("No se pudieron leer los datos actualizados.");
                     return response.json();
+                });
+        }
+
+        function comprobarSoporteAcciones() {
+            return fetch(`${APPS_SCRIPT_URL}?check=crud&_=${Date.now()}`, { cache: "no-store" })
+                .then(response => {
+                    if (!response.ok) throw new Error("No se pudo comprobar la versión del Apps Script.");
+                    return response.json();
+                })
+                .then(info => {
+                    const acciones = info && info.actions;
+                    if (info.apiVersion !== 2 || !Array.isArray(acciones) ||
+                        !acciones.includes("update") || !acciones.includes("delete")) {
+                        throw new Error("El Apps Script conectado no publica aún las acciones de modificar y eliminar.");
+                    }
                 });
         }
 
@@ -933,7 +950,8 @@
                 ? "pendientes"
                 : "visitados";
 
-            obtenerRegistrosActuales()
+            comprobarSoporteAcciones()
+            .then(() => obtenerRegistrosActuales())
             .then(registros => {
                 const coincidencias = registros.filter(item => String(item.id) === String(registro.id)).length;
                 if (!coincidencias) throw new Error("No se encontró el sitio en la hoja.");
