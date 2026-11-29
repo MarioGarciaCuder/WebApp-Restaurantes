@@ -7,19 +7,39 @@
     <style>
         :root {
             --primary: #ff4757;
+            --primary-hover: #ff6b81;
             --bg: #f8f9fa;
             --card-bg: #ffffff;
             --text: #2f3542;
             --gray: #747d8c;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        body { background-color: var(--bg); color: var(--text); padding-bottom: 80px; }
-        header { background: var(--primary); color: white; padding: 15px 20px; text-align: center; font-size: 1.2rem; font-weight: bold; position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
-        .container { max-width: 600px; margin: 0 auto; padding: 15px; }
+        body { background-color: var(--bg); color: var(--text); padding-bottom: 40px; }
+        header { background: var(--primary); color: white; padding: 18px 20px; text-align: center; font-size: 1.2rem; font-weight: bold; position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
         
-        /* Formulario y tarjetas */
+        /* Control de Vistas */
+        .view { display: none; }
+        .view.active { display: block; }
+
+        /* Menú Principal */
+        .menu-hero { text-align: center; margin: 30px 0 40px; }
+        .menu-hero h1 { font-size: 1.5rem; margin-bottom: 8px; color: var(--text); }
+        .menu-hero p { color: var(--gray); font-size: 0.95rem; }
+        
+        .menu-buttons { display: flex; flex-direction: column; gap: 15px; }
+        .menu-btn { background: white; border: 2px solid #dfe4ea; border-radius: 16px; padding: 20px; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.03); transition: all 0.2s; }
+        .menu-btn:active { transform: scale(0.98); border-color: var(--primary); }
+        .menu-icon { font-size: 2rem; background: #fff1f2; width: 60px; height: 60px; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+        .menu-text h3 { font-size: 1.1rem; color: var(--text); margin-bottom: 3px; }
+        .menu-text p { font-size: 0.85rem; color: var(--gray); }
+
+        /* Botón de Volver */
+        .btn-back { background: #f1f2f6; color: var(--text); border: none; padding: 10px 15px; border-radius: 8px; font-weight: bold; cursor: pointer; margin-bottom: 20px; display: inline-flex; align-items: center; gap: 5px; font-size: 0.9rem; }
+
+        /* Formularios y Tarjetas */
         .card { background: var(--card-bg); border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
-        h2 { font-size: 1.1rem; margin-bottom: 15px; color: var(--primary); }
+        h2 { font-size: 1.2rem; margin-bottom: 15px; color: var(--primary); }
         .form-group { margin-bottom: 15px; }
         label { display: block; font-size: 0.85rem; font-weight: bold; margin-bottom: 5px; color: var(--gray); }
         input, select, textarea { width: 100%; padding: 12px; border: 1px solid #dfe4ea; border-radius: 8px; font-size: 1rem; outline: none; background: #fff; }
@@ -27,7 +47,6 @@
         
         .btn { background: var(--primary); color: white; border: none; width: 100%; padding: 14px; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: opacity 0.2s; }
         .btn:active { opacity: 0.8; }
-        .btn-secondary { background: #f1f2f6; color: var(--text); margin-top: 8px; }
         
         /* Lista de restaurantes */
         .resto-item { background: white; border-radius: 10px; padding: 15px; margin-bottom: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.03); border-left: 4px solid var(--primary); }
@@ -39,8 +58,7 @@
         .resto-footer { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; }
         .resto-link { color: #0984e3; text-decoration: none; font-weight: bold; }
         
-        /* Loading overlay */
-        #loading { display: none; text-align: center; padding: 10px; font-size: 0.9rem; color: var(--gray); }
+        #loading { text-align: center; padding: 20px; font-size: 0.9rem; color: var(--gray); }
     </style>
 </head>
 <body>
@@ -48,62 +66,105 @@
     <header>🍽️ Mis Sitios de Comida</header>
 
     <div class="container">
-        <!-- Formulario para añadir -->
-        <div class="card">
-            <h2>Nuevo Sitio</h2>
-            <form id="restoForm">
-                <div class="form-group">
-                    <label>Nombre del Restaurante</label>
-                    <input type="text" id="nombre" required placeholder="Ej: Casa Pepe">
-                </div>
-                <div class="form-group">
-                    <label>Tipo de Comida</label>
-                    <input type="text" id="tipo" required placeholder="Ej: Tapas, Italiana, Burger...">
-                </div>
-                <div class="form-group">
-                    <label>Puntuación</label>
-                    <select id="puntuacion">
-                        <option value="⭐⭐⭐⭐⭐">⭐⭐⭐⭐⭐ - Increíble</option>
-                        <option value="⭐⭐⭐⭐">⭐⭐⭐⭐ - Muy bueno</option>
-                        <option value="⭐⭐⭐">⭐⭐⭐ - Correcto</option>
-                        <option value="⭐⭐">⭐⭐ - Regular</option>
-                        <option value="⭐">⭐ - No volveré</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Comentario / Plato estrella</label>
-                    <textarea id="comentario" rows="2" placeholder="¿Qué tal la comida? ¿Qué recomiendas pedir?"></textarea>
-                </div>
-                <div class="form-group">
-                    <label>Ubicación (Enlace Google Maps o Coordenadas)</label>
-                    <div style="display: flex; gap: 8px;">
-                        <input type="text" id="ubicacion" placeholder="Pega el enlace o usa el botón">
-                        <button type="button" class="btn" style="width: auto; padding: 0 15px;" onclick="obtenerUbicacion()">📍</button>
+
+        <!-- VISTA 1: MENÚ PRINCIPAL -->
+        <div id="view-menu" class="view active">
+            <div class="menu-hero">
+                <h1>¿Qué quieres hacer hoy?</h1>
+                <p>Gestiona tus restaurantes favoritos y compártelos.</p>
+            </div>
+            
+            <div class="menu-buttons">
+                <button class="menu-btn" onclick="cambiarVista('form')">
+                    <div class="menu-icon">➕</div>
+                    <div class="menu-text">
+                        <h3>Registrar Nuevo Sitio</h3>
+                        <p>Añade un restaurante, bar o cafetería</p>
                     </div>
-                </div>
-                <div class="form-group">
-                    <label>Foto (Opcional - Imagen)</label>
-                    <input type="file" id="fotoFile" accept="image/*" onchange="comprimirImagen(this)">
-                    <input type="hidden" id="foto">
-                </div>
-                <button type="submit" class="btn" id="btnGuardar">Guardar Restaurante</button>
-            </form>
+                </button>
+
+                <button class="menu-btn" onclick="cambiarVista('list')">
+                    <div class="menu-icon">📋</div>
+                    <div class="menu-text">
+                        <h3>Consultar Sitios</h3>
+                        <p>Ver historial, reseñas y ubicaciones</p>
+                    </div>
+                </button>
+            </div>
         </div>
 
-        <div id="loading">Cargando restaurantes...</div>
-
-        <!-- Lista de restaurantes guardados -->
-        <h2>Historial de Comilonas</h2>
-        <div id="listaRestaurantes">
-            <!-- Se llenará dinámicamente -->
+        <!-- VISTA 2: FORMULARIO DE REGISTRO -->
+        <div id="view-form" class="view">
+            <button class="btn-back" onclick="cambiarVista('menu')">⬅️ Volver al menú</button>
+            <div class="card">
+                <h2>Nuevo Sitio</h2>
+                <form id="restoForm">
+                    <div class="form-group">
+                        <label>Nombre del Restaurante</label>
+                        <input type="text" id="nombre" required placeholder="Ej: Casa Pepe">
+                    </div>
+                    <div class="form-group">
+                        <label>Tipo de Comida</label>
+                        <input type="text" id="tipo" required placeholder="Ej: Tapas, Italiana, Burger...">
+                    </div>
+                    <div class="form-group">
+                        <label>Puntuación</label>
+                        <select id="puntuacion">
+                            <option value="⭐⭐⭐⭐⭐">⭐⭐⭐⭐⭐ - Increíble</option>
+                            <option value="⭐⭐⭐⭐">⭐⭐⭐⭐ - Muy bueno</option>
+                            <option value="⭐⭐⭐">⭐⭐⭐ - Correcto</option>
+                            <option value="⭐⭐">⭐⭐ - Regular</option>
+                            <option value="⭐">⭐ - No volveré</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Comentario / Plato estrella</label>
+                        <textarea id="comentario" rows="2" placeholder="¿Qué tal la comida? ¿Qué recomiendas pedir?"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Ubicación (Enlace Google Maps o Coordenadas)</label>
+                        <div style="display: flex; gap: 8px;">
+                            <input type="text" id="ubicacion" placeholder="Pega el enlace o usa el botón">
+                            <button type="button" class="btn" style="width: auto; padding: 0 15px;" onclick="obtenerUbicacion()">📍</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Foto (Opcional)</label>
+                        <input type="file" id="fotoFile" accept="image/*" onchange="comprimirImagen(this)">
+                        <input type="hidden" id="foto">
+                    </div>
+                    <button type="submit" class="btn" id="btnGuardar">Guardar Restaurante</button>
+                </form>
+            </div>
         </div>
+
+        <!-- VISTA 3: CONSULTAR LISTADO -->
+        <div id="view-list" class="view">
+            <button class="btn-back" onclick="cambiarVista('menu')">⬅️ Volver al menú</button>
+            <h2>Historial de Comilonas</h2>
+            <div id="loading">Cargando restaurantes...</div>
+            <div id="listaRestaurantes"></div>
+        </div>
+
     </div>
 
     <script>
-        // ⚠️ PEGA AQUÍ TU URL DE GOOGLE APPS SCRIPT OBTENIDA EN EL PASO 2:
+        // ⚠️ PEGA AQUÍ TU URL DE GOOGLE APPS SCRIPT:
         const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyP1vtSjOpRZFAbDB2sY8SR1AbKLnJRI_UQJ-QIwC7IxVsZejo2csnC1n-sEDOWz40O/exec";
 
-        document.addEventListener("DOMContentLoaded", cargarRestaurantes);
+        // Cambiar entre pantallas de forma fluida
+        function cambiarVista(vista) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            if (vista === 'menu') {
+                document.getElementById('view-menu').classList.add('active');
+            } else if (vista === 'form') {
+                document.getElementById('view-form').classList.add('active');
+            } else if (vista === 'list') {
+                document.getElementById('view-list').classList.add('active');
+                cargarRestaurantes();
+            }
+            window.scrollTo(0, 0);
+        }
 
         // Obtener ubicación GPS actual
         function obtenerUbicacion() {
@@ -120,7 +181,7 @@
             }
         }
 
-        // Comprimir imagen para que quepa bien en Sheets
+        // Comprimir imagen para optimizar
         function comprimirImagen(input) {
             const file = input.files[0];
             if (!file) return;
@@ -130,7 +191,7 @@
                 img.onload = function () {
                     const canvas = document.createElement('canvas');
                     const ctx = canvas.getContext('2d');
-                    const MAX_WIDTH = 400; // Reducir tamaño para optimizar
+                    const MAX_WIDTH = 400;
                     const scaleSize = MAX_WIDTH / img.width;
                     canvas.width = MAX_WIDTH;
                     canvas.height = img.height * scaleSize;
@@ -142,7 +203,7 @@
             reader.readAsDataURL(file);
         }
 
-        // Enviar datos
+        // Enviar datos a Google Sheets
         document.getElementById("restoForm").addEventListener("submit", function(e) {
             e.preventDefault();
             const btn = document.getElementById("btnGuardar");
@@ -170,7 +231,7 @@
                 document.getElementById("foto").value = "";
                 btn.innerText = "Guardar Restaurante";
                 btn.disabled = false;
-                setTimeout(cargarRestaurantes, 2000); // Recargar lista tras 2 segundos
+                cambiarVista('list');
             }).catch(err => {
                 alert("Error al guardar: " + err);
                 btn.innerText = "Guardar Restaurante";
@@ -183,17 +244,16 @@
             const loading = document.getElementById("loading");
             const contenedor = document.getElementById("listaRestaurantes");
             loading.style.display = "block";
+            contenedor.innerHTML = "";
 
             fetch(APPS_SCRIPT_URL)
                 .then(res => res.json())
                 .then(data => {
                     loading.style.display = "none";
-                    contenedor.innerHTML = "";
                     if (data.length === 0) {
-                        contenedor.innerHTML = "<p style='text-align:center; color:var(--gray);'>No hay sitios guardados todavía. ¡Añade el primero!</p>";
+                        contenedor.innerHTML = "<p style='text-align:center; color:var(--gray);'>No hay sitios guardados todavía.</p>";
                         return;
                     }
-                    // Invertir para ver los más nuevos arriba
                     data.reverse().forEach(r => {
                         const div = document.createElement("div");
                         div.className = "resto-item";
@@ -212,9 +272,9 @@
                         contenedor.appendChild(div);
                     });
                 })
-                .catch(err => {
+                .catch(() => {
                     loading.style.display = "none";
-                    contenedor.innerHTML = "<p style='text-align:center; color:red;'>Error al cargar los datos. Verifica la URL.</p>";
+                    contenedor.innerHTML = "<p style='text-align:center; color:red;'>Error al cargar los datos.</p>";
                 });
         }
     </script>
