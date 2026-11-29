@@ -7,11 +7,17 @@
     <!-- Enlace para la PWA -->
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#ff4757">
+    
+    <!-- Leaflet CSS y JS (Mapa gratuito sin API Key) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
     <style>
         :root {
             --primary: #ff4757;
             --primary-hover: #ff6b81;
             --pending: #ffa502;
+            --map-color: #1e90ff;
             --bg: #f8f9fa;
             --card-bg: #ffffff;
             --text: #2f3542;
@@ -19,7 +25,7 @@
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { background-color: var(--bg); color: var(--text); padding-bottom: 40px; }
-        header { background: var(--primary); color: white; padding: 18px 20px; text-align: center; font-size: 1.2rem; font-weight: bold; position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        header { background: var(--primary); color: white; padding: 18px 20px; text-align: center; font-size: 1.2rem; font-weight: bold; position: sticky; top: 0; z-index: 1000; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
         .container { max-width: 600px; margin: 0 auto; padding: 20px; }
         
         /* Control de Vistas */
@@ -27,7 +33,7 @@
         .view.active { display: block; }
 
         /* Menú Principal */
-        .menu-hero { text-align: center; margin: 30px 0 40px; }
+        .menu-hero { text-align: center; margin: 25px 0 35px; }
         .menu-hero h1 { font-size: 1.5rem; margin-bottom: 8px; color: var(--text); }
         .menu-hero p { color: var(--gray); font-size: 0.95rem; }
         
@@ -36,6 +42,7 @@
         .menu-btn:active { transform: scale(0.98); border-color: var(--primary); }
         .menu-icon { font-size: 2rem; background: #fff1f2; width: 60px; height: 60px; display: flex; align-items: center; justify-content: center; border-radius: 12px; flex-shrink: 0; }
         .menu-icon.pending-icon { background: #fff8e7; }
+        .menu-icon.map-icon { background: #e8f4fd; }
         .menu-text h3 { font-size: 1.1rem; color: var(--text); margin-bottom: 3px; }
         .menu-text p { font-size: 0.85rem; color: var(--gray); }
 
@@ -92,6 +99,57 @@
         .resto-link { color: #0984e3; text-decoration: none; font-weight: bold; }
         
         .loading-msg { text-align: center; padding: 20px; font-size: 0.9rem; color: var(--gray); }
+
+        /* Estilos del Mapa */
+        #map-container {
+            width: 100%;
+            height: 62vh;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            border: 2px solid #dfe4ea;
+            z-index: 1;
+        }
+        .map-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            gap: 10px;
+        }
+        .btn-locate {
+            background: var(--map-color);
+            color: white;
+            border: none;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 0.85rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .map-legend {
+            display: flex;
+            gap: 12px;
+            font-size: 0.8rem;
+            color: var(--gray);
+            margin-top: 10px;
+            justify-content: center;
+        }
+        .legend-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 4px;
+        }
+        .custom-pin {
+            border-radius: 50%;
+            border: 2px solid white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+        }
     </style>
 </head>
 <body>
@@ -127,8 +185,16 @@
                 <button class="menu-btn" onclick="cambiarVista('pending')">
                     <div class="menu-icon pending-icon">📌</div>
                     <div class="menu-text">
-                        <h3>Recomendaciones o pendientes de visita</h3>
-                        <p>Lista de deseos</p>
+                        <h3>Recomendaciones o pendientes de visitar</h3>
+                        <p>Lista de deseos y sitios por descubrir</p>
+                    </div>
+                </button>
+
+                <button class="menu-btn" onclick="cambiarVista('map')">
+                    <div class="menu-icon map-icon">🗺️</div>
+                    <div class="menu-text">
+                        <h3>Mapa de Sitios</h3>
+                        <p>Explora todos los restaurantes cerca de ti</p>
                     </div>
                 </button>
             </div>
@@ -174,9 +240,9 @@
                         <textarea id="comentario" rows="2" placeholder="¿Qué tal la comida? ¿Qué recomiendas pedir?"></textarea>
                     </div>
                     <div class="form-group">
-                        <label>Ubicación (Enlace Google Maps o Coordenadas)</label>
+                        <label>Ubicación (Coordenadas o Enlace Google Maps)</label>
                         <div style="display: flex; gap: 8px;">
-                            <input type="text" id="ubicacion" placeholder="Pega el enlace o usa el botón">
+                            <input type="text" id="ubicacion" placeholder="Usa 📍 para guardar en el mapa">
                             <button type="button" class="btn" style="width: auto; padding: 0 15px;" onclick="obtenerUbicacion()">📍</button>
                         </div>
                     </div>
@@ -216,6 +282,24 @@
             <div id="listaPendientes"></div>
         </div>
 
+        <!-- VISTA 5: MAPA GENERAL -->
+        <div id="view-map" class="view">
+            <div class="map-controls">
+                <button class="btn-back" style="margin-bottom: 0;" onclick="cambiarVista('menu')">⬅️ Volver</button>
+                <button class="btn-locate" onclick="centrarEnMiUbicacion()">📍 Mi ubicación</button>
+            </div>
+            
+            <div id="loadingMap" class="loading-msg">Cargando mapa y ubicaciones...</div>
+            <div id="map-container"></div>
+            
+            <div class="map-legend">
+                <span><i class="legend-dot" style="background: #ff4757;"></i>Visitado</span>
+                <span><i class="legend-dot" style="background: #ffa502;"></i>Pendiente</span>
+                <span><i class="legend-dot" style="background: #1e90ff;"></i>Tú</span>
+            </div>
+            <p id="map-info-note" style="text-align: center; font-size: 0.78rem; color: var(--gray); margin-top: 8px;"></p>
+        </div>
+
     </div>
 
     <script>
@@ -223,6 +307,8 @@
         
         let listaVisitadosGlobal = [];
         let listaPendientesGlobal = [];
+        let mapaInstancia = null;
+        let marcadorUsuario = null;
 
         // Registro del Service Worker para PWA
         if ('serviceWorker' in navigator) {
@@ -233,7 +319,6 @@
             });
         }
 
-        // Mostrar u ocultar estrellas según si ya está visitado o es pendiente
         function alternarPuntuacion() {
             const estado = document.getElementById("estado").value;
             const grupoPuntuacion = document.getElementById("grupoPuntuacion");
@@ -266,6 +351,9 @@
                 document.getElementById('view-pending').classList.add('active');
                 document.getElementById('inputBusquedaPendientes').value = '';
                 cargarDatos('pendientes');
+            } else if (vista === 'map') {
+                document.getElementById('view-map').classList.add('active');
+                cargarMapaGeneral();
             }
             window.scrollTo(0, 0);
         }
@@ -357,7 +445,6 @@
                     loading.style.display = "none";
                     const todos = data.reverse();
                     
-                    // Separamos automáticamente según si tiene la etiqueta "⏳ Pendiente"
                     listaPendientesGlobal = todos.filter(r => r.puntuacion === "⏳ Pendiente");
                     listaVisitadosGlobal = todos.filter(r => r.puntuacion !== "⏳ Pendiente");
 
@@ -426,6 +513,120 @@
                 return nombre.includes(texto) || tipo.includes(texto) || autor.includes(texto) || comentario.includes(texto);
             });
             mostrarHTMLRestaurantes(filtrados, contenedorId, esPendiente);
+        }
+
+        // --- FUNCIONES DEL MAPA INTERACTIVO ---
+
+        function extraerCoordenadas(url) {
+            if (!url) return null;
+            // Busca patrones de coordenadas decimales como 37.3886,-5.9823 (ej: ?q=lat,lon o @lat,lon)
+            const regex = /(-?\d{1,3}\.\d+),\s*(-?\d{1,3}\.\d+)/;
+            const match = url.match(regex);
+            if (match) {
+                return {
+                    lat: parseFloat(match[1]),
+                    lon: parseFloat(match[2])
+                };
+            }
+            return null;
+        }
+
+        function crearIconoColor(color) {
+            return L.divIcon({
+                className: '',
+                html: `<div class="custom-pin" style="background-color: ${color}; width: 18px; height: 18px;"></div>`,
+                iconSize: [18, 18],
+                iconAnchor: [9, 9],
+                popupAnchor: [0, -10]
+            });
+        }
+
+        function cargarMapaGeneral() {
+            const loading = document.getElementById("loadingMap");
+            const notaInfo = document.getElementById("map-info-note");
+            loading.style.display = "block";
+            notaInfo.innerText = "";
+
+            fetch(APPS_SCRIPT_URL)
+                .then(res => res.json())
+                .then(data => {
+                    loading.style.display = "none";
+
+                    // Si ya existía un mapa previo, lo reiniciamos limpio
+                    if (mapaInstancia) {
+                        mapaInstancia.remove();
+                        mapaInstancia = null;
+                    }
+
+                    // Coordenadas iniciales por defecto (Sevilla) por si no hay pines aún
+                    mapaInstancia = L.map('map-container').setView([37.3891, -5.9845], 13);
+
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '© OpenStreetMap'
+                    }).addTo(mapaInstancia);
+
+                    const limites = [];
+                    let totalConCoords = 0;
+
+                    data.forEach(r => {
+                        const coords = extraerCoordenadas(r.ubicacion);
+                        if (coords) {
+                            totalConCoords++;
+                            const esPendiente = (r.puntuacion === "⏳ Pendiente");
+                            const icono = crearIconoColor(esPendiente ? '#ffa502' : '#ff4757');
+
+                            const popupHTML = `
+                                <div style="min-width: 150px; font-family: sans-serif;">
+                                    <strong style="font-size: 1rem;">${r.nombre}</strong><br>
+                                    <span style="font-size: 0.8rem; color: #d35400;">${r.tipo}</span><br>
+                                    <span style="font-size: 0.85rem;">${r.puntuacion}</span>
+                                    ${r.comentario ? `<p style="font-size: 0.8rem; margin: 5px 0; color: #555;">${r.comentario}</p>` : ''}
+                                    <a href="${r.ubicacion}" target="_blank" style="color: #0984e3; font-weight: bold; font-size: 0.8rem; text-decoration: none;">🧭 Abrir en Google Maps</a>
+                                </div>
+                            `;
+
+                            L.marker([coords.lat, coords.lon], { icon: icono })
+                                .addTo(mapaInstancia)
+                                .bindPopup(popupHTML);
+
+                            limites.push([coords.lat, coords.lon]);
+                        }
+                    });
+
+                    if (limites.length > 0) {
+                        mapaInstancia.fitBounds(limites, { padding: [40, 40], maxZoom: 15 });
+                        notaInfo.innerText = `Mostrando ${totalConCoords} sitio(s) con coordenadas en el mapa.`;
+                    } else {
+                        notaInfo.innerText = "Aún no hay sitios con coordenadas GPS. Usa el botón 📍 al registrar un restaurante.";
+                    }
+                })
+                .catch(() => {
+                    loading.style.display = "none";
+                    notaInfo.innerText = "Error al cargar las ubicaciones en el mapa.";
+                });
+        }
+
+        function centrarEnMiUbicacion() {
+            if (!mapaInstancia) return;
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(pos => {
+                    const lat = pos.coords.latitude;
+                    const lon = pos.coords.longitude;
+
+                    if (marcadorUsuario) {
+                        mapaInstancia.removeLayer(marcadorUsuario);
+                    }
+
+                    marcadorUsuario = L.marker([lat, lon], { icon: crearIconoColor('#1e90ff') })
+                        .addTo(mapaInstancia)
+                        .bindPopup("<strong>📍 Estás aquí</strong>")
+                        .openPopup();
+
+                    mapaInstancia.setView([lat, lon], 15);
+                }, () => {
+                    alert("No se pudo obtener tu ubicación actual.");
+                });
+            }
         }
     </script>
 </body>
