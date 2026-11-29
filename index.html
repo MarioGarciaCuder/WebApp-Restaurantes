@@ -368,6 +368,89 @@
         .btn-back:hover { background: #fff; }
         #map-info-note { line-height: 1.45; }
 
+        .toast-container {
+            position: fixed;
+            z-index: 3000;
+            bottom: max(18px, calc(env(safe-area-inset-bottom) + 10px));
+            left: 50%;
+            display: grid;
+            gap: 10px;
+            width: min(460px, calc(100vw - 28px));
+            transform: translateX(-50%);
+            pointer-events: none;
+        }
+        .app-toast {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            padding: 13px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.9);
+            border-left: 4px solid #27845f;
+            border-radius: 16px;
+            color: var(--text);
+            background: rgba(255, 255, 255, 0.97);
+            box-shadow: 0 12px 32px rgba(37, 32, 63, 0.18);
+            -webkit-backdrop-filter: blur(16px);
+            backdrop-filter: blur(16px);
+            pointer-events: auto;
+            animation: toast-enter 0.2s ease-out both;
+        }
+        .app-toast.is-error { border-left-color: var(--primary); }
+        .app-toast.is-leaving { animation: toast-leave 0.18s ease-in both; }
+        .app-toast-icon {
+            width: 30px;
+            height: 30px;
+            flex: 0 0 auto;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            color: #20734f;
+            background: #e6f5ed;
+            font-weight: 800;
+        }
+        .app-toast.is-error .app-toast-icon { color: #b43d54; background: #fff0f2; }
+        .app-toast-message { flex: 1; min-width: 0; font-size: 0.88rem; line-height: 1.4; overflow-wrap: anywhere; }
+        .app-toast-close {
+            flex: 0 0 auto;
+            padding: 4px 7px;
+            border: 0;
+            border-radius: 8px;
+            color: var(--gray);
+            background: transparent;
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+        .app-toast-close:hover { background: #f0eef5; }
+        .app-dialog {
+            width: min(420px, calc(100% - 32px));
+            max-width: none;
+            padding: 0;
+            border: 0;
+            border-radius: 24px;
+            color: var(--text);
+            background: transparent;
+            box-shadow: 0 24px 70px rgba(26, 24, 45, 0.28);
+        }
+        .app-dialog::backdrop {
+            background: rgba(30, 29, 48, 0.48);
+            -webkit-backdrop-filter: blur(4px);
+            backdrop-filter: blur(4px);
+        }
+        .app-dialog[open] { animation: dialog-enter 0.2s ease-out both; }
+        .app-dialog-content { padding: 25px; border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 24px; background: #fff; }
+        .app-dialog-icon { width: 52px; height: 52px; display: grid; place-items: center; margin-bottom: 16px; border-radius: 17px; background: #fff0f2; font-size: 1.55rem; }
+        .app-dialog-title { margin: 0 0 8px; color: var(--text); font-size: 1.25rem; line-height: 1.25; letter-spacing: -0.025em; }
+        .app-dialog-message { margin: 0; color: var(--gray); font-size: 0.92rem; line-height: 1.5; overflow-wrap: anywhere; }
+        .app-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 23px; }
+        .app-dialog-button { min-height: 44px; padding: 10px 16px; border: 0; border-radius: 12px; font-size: 0.9rem; font-weight: 700; cursor: pointer; transition: all 0.2s ease; }
+        .app-dialog-cancel { color: var(--text); background: #f0eef5; }
+        .app-dialog-cancel:hover { background: #e7e4ee; }
+        .app-dialog-confirm { color: #fff; background: linear-gradient(135deg, #e34f65, #c93852); box-shadow: 0 5px 13px rgba(201, 56, 82, 0.2); }
+        .app-dialog-confirm:hover { box-shadow: 0 7px 17px rgba(201, 56, 82, 0.28); }
+        @keyframes toast-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes toast-leave { to { opacity: 0; transform: translateY(8px); } }
+        @keyframes dialog-enter { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
         @media (max-width: 370px) {
             .container { padding-right: 14px; padding-left: 14px; }
             .menu-buttons { gap: 10px; }
@@ -548,6 +631,19 @@
 
     </div>
 
+    <div id="toastContainer" class="toast-container" aria-live="polite" aria-relevant="additions"></div>
+    <dialog id="appDialog" class="app-dialog" aria-labelledby="appDialogTitle" aria-describedby="appDialogMessage">
+        <div class="app-dialog-content">
+            <div class="app-dialog-icon" aria-hidden="true">🗑️</div>
+            <h2 id="appDialogTitle" class="app-dialog-title">Eliminar sitio</h2>
+            <p id="appDialogMessage" class="app-dialog-message"></p>
+            <div class="app-dialog-actions">
+                <button type="button" id="appDialogCancel" class="app-dialog-button app-dialog-cancel">Cancelar</button>
+                <button type="button" id="appDialogConfirm" class="app-dialog-button app-dialog-confirm">Eliminar</button>
+            </div>
+        </div>
+    </dialog>
+
     <script>
         const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyP1vtSjOpRZFAbDB2sY8SR1AbKLnJRI_UQJ-QIwC7IxVsZejo2csnC1n-sEDOWz40O/exec";
         const GEOCODING_SEARCH_URL = "https://nominatim.openstreetmap.org/search";
@@ -559,6 +655,64 @@
         let navigationFeedbackPending = false;
         let ultimaBusquedaGeografica = 0;
         const cacheBusquedaGeografica = new Map();
+        const dialogoAplicacion = document.getElementById("appDialog");
+
+        document.getElementById("appDialogCancel").addEventListener("click", () => dialogoAplicacion.close("cancel"));
+        document.getElementById("appDialogConfirm").addEventListener("click", () => dialogoAplicacion.close("confirm"));
+        dialogoAplicacion.addEventListener("cancel", event => {
+            event.preventDefault();
+            dialogoAplicacion.close("cancel");
+        });
+
+        function mostrarNotificacion(mensaje, tipo = "success") {
+            const contenedor = document.getElementById("toastContainer");
+            const esError = tipo === "error";
+            const toast = document.createElement("div");
+            toast.className = `app-toast ${esError ? "is-error" : "is-success"}`;
+            toast.setAttribute("role", esError ? "alert" : "status");
+
+            const icono = document.createElement("span");
+            icono.className = "app-toast-icon";
+            icono.setAttribute("aria-hidden", "true");
+            icono.textContent = esError ? "!" : "✓";
+
+            const texto = document.createElement("span");
+            texto.className = "app-toast-message";
+            texto.textContent = mensaje;
+
+            const cerrar = document.createElement("button");
+            cerrar.type = "button";
+            cerrar.className = "app-toast-close";
+            cerrar.setAttribute("aria-label", "Cerrar aviso");
+            cerrar.textContent = "×";
+
+            const descartarToast = () => {
+                if (toast.classList.contains("is-leaving")) return;
+                toast.classList.add("is-leaving");
+                window.setTimeout(() => toast.remove(), 180);
+            };
+
+            cerrar.addEventListener("click", descartarToast);
+            toast.append(icono, texto, cerrar);
+            contenedor.appendChild(toast);
+            window.setTimeout(descartarToast, esError ? 6500 : 3800);
+        }
+
+        function confirmarEliminacion(nombre) {
+            if (dialogoAplicacion.open) return Promise.resolve(false);
+
+            document.getElementById("appDialogMessage").textContent =
+                `¿Eliminar "${nombre}"? Esta acción no se puede deshacer.`;
+
+            return new Promise(resolve => {
+                dialogoAplicacion.addEventListener("close", () => {
+                    resolve(dialogoAplicacion.returnValue === "confirm");
+                }, { once: true });
+                dialogoAplicacion.returnValue = "";
+                dialogoAplicacion.showModal();
+                document.getElementById("appDialogCancel").focus();
+            });
+        }
 
         // Registro del Service Worker para PWA
         if ('serviceWorker' in navigator) {
@@ -643,10 +797,10 @@
                     document.getElementById("busquedaUbicacion").value = "";
                     mostrarEstadoBusquedaUbicacion("Se usará tu ubicación actual.");
                 }, () => {
-                    alert("No se pudo obtener la ubicación. Comprueba los permisos de tu móvil.");
+                    mostrarNotificacion("No se pudo obtener la ubicación. Comprueba los permisos de tu móvil.", "error");
                 });
             } else {
-                alert("La geolocalización no está soportada en tu navegador.");
+                mostrarNotificacion("La geolocalización no está soportada en tu navegador.", "error");
             }
         }
 
@@ -814,7 +968,7 @@
             }))
             .then(() => editando ? verificarActualizacion(datos) : Promise.resolve())
             .then(() => {
-                alert(editando
+                mostrarNotificacion(editando
                     ? "¡Cambios guardados!"
                     : estado === "pendiente"
                         ? "¡Añadido a pendientes de visitar!"
@@ -823,9 +977,9 @@
                 btn.disabled = false;
                 cambiarVista(estado === "pendiente" ? 'pending' : 'list');
             }).catch(err => {
-                alert(editando
-                    ? "No se pudieron guardar los cambios. Comprueba que el Apps Script esté actualizado y desplegado. " + err
-                    : "Error al guardar: " + err);
+                mostrarNotificacion(editando
+                    ? "No se pudieron guardar los cambios. Comprueba que el Apps Script esté actualizado y desplegado. " + (err.message || err)
+                    : "Error al guardar: " + (err.message || err), "error");
                 btn.innerText = editando ? "Guardar Cambios" : "Guardar Sitio";
                 btn.disabled = false;
             });
@@ -916,7 +1070,7 @@
 
         function editarRestaurante(registro) {
             if (!registro.id) {
-                alert("No se puede modificar este sitio porque no tiene un identificador.");
+                mostrarNotificacion("No se puede modificar este sitio porque no tiene un identificador.", "error");
                 return;
             }
 
@@ -941,33 +1095,34 @@
 
         function eliminarRestaurante(registro) {
             if (!registro.id) {
-                alert("No se puede eliminar este sitio porque no tiene un identificador.");
+                mostrarNotificacion("No se puede eliminar este sitio porque no tiene un identificador.", "error");
                 return;
             }
-            if (!window.confirm(`¿Eliminar "${registro.nombre || "este sitio"}"? Esta acción no se puede deshacer.`)) return;
+            confirmarEliminacion(registro.nombre || "este sitio").then(confirmado => {
+                if (!confirmado) return;
 
-            const tipoVista = document.getElementById("view-pending").classList.contains("active")
-                ? "pendientes"
-                : "visitados";
+                const tipoVista = document.getElementById("view-pending").classList.contains("active")
+                    ? "pendientes"
+                    : "visitados";
 
-            comprobarSoporteAcciones()
-            .then(() => obtenerRegistrosActuales())
-            .then(registros => {
-                const coincidencias = registros.filter(item => String(item.id) === String(registro.id)).length;
-                if (!coincidencias) throw new Error("No se encontró el sitio en la hoja.");
-                return eliminarPorId(registro.id, coincidencias);
-            })
-            .then(() => {
-                if (tipoVista === "pendientes") {
-                    listaPendientesGlobal = listaPendientesGlobal.filter(item => String(item.id) !== String(registro.id));
-                } else {
-                    listaVisitadosGlobal = listaVisitadosGlobal.filter(item => String(item.id) !== String(registro.id));
-                }
-                filtrarRestaurantes(tipoVista);
-                alert("Sitio eliminado.");
-            })
-            .catch(error => {
-                alert("No se pudo eliminar el sitio. Comprueba que el Apps Script desplegado admite la acción «delete». " + error);
+                return comprobarSoporteAcciones()
+                .then(() => obtenerRegistrosActuales())
+                .then(registros => {
+                    const coincidencias = registros.filter(item => String(item.id) === String(registro.id)).length;
+                    if (!coincidencias) throw new Error("No se encontró el sitio en la hoja.");
+                    return eliminarPorId(registro.id, coincidencias);
+                })
+                .then(() => {
+                    if (tipoVista === "pendientes") {
+                        listaPendientesGlobal = listaPendientesGlobal.filter(item => String(item.id) !== String(registro.id));
+                    } else {
+                        listaVisitadosGlobal = listaVisitadosGlobal.filter(item => String(item.id) !== String(registro.id));
+                    }
+                    filtrarRestaurantes(tipoVista);
+                    mostrarNotificacion("Sitio eliminado.");
+                });
+            }).catch(error => {
+                mostrarNotificacion("No se pudo eliminar el sitio. Comprueba que el Apps Script desplegado admite la acción «delete». " + (error.message || error), "error");
             });
         }
 
@@ -1179,7 +1334,7 @@
 
                     mapaInstancia.setView([lat, lon], 15);
                 }, () => {
-                    alert("No se pudo obtener tu ubicación actual.");
+                    mostrarNotificacion("No se pudo obtener tu ubicación actual.", "error");
                 });
             }
         }
