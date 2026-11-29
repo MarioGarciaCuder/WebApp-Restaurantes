@@ -55,6 +55,26 @@
         .resto-stars { color: #ffa502; font-size: 0.9rem; }
         .resto-type { font-size: 0.75rem; background: #ffeaa7; color: #d35400; padding: 3px 8px; border-radius: 4px; display: inline-block; margin-bottom: 8px; }
         .resto-comment { font-size: 0.9rem; color: #57606f; margin-bottom: 10px; }
+        
+        /* Contenedor con altura controlada y aspecto más cuadrado/equilibrado sin margenes molestos */
+        .resto-img-container {
+            width: 100%;
+            height: 280px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #f1f2f6;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .resto-img-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover; /* Ajusta la foto para rellenar de forma elegante y equilibrada el espacio */
+            display: block;
+        }
+
         .resto-footer { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; }
         .resto-link { color: #0984e3; text-decoration: none; font-weight: bold; }
         
@@ -112,7 +132,7 @@
                         <select id="puntuacion">
                             <option value="⭐⭐⭐⭐⭐">⭐⭐⭐⭐⭐ - Increíble</option>
                             <option value="⭐⭐⭐⭐">⭐⭐⭐⭐ - Muy bueno</option>
-                            <option value="⭐⭐⭐">⭐⭐⭐ - Correcto</option>
+                            <option value="⭐⭐⭐">⭐⭐⭐ - Bueno</option>
                             <option value="⭐⭐">⭐⭐ - Regular</option>
                             <option value="⭐">⭐ - No volveré</option>
                         </select>
@@ -149,7 +169,7 @@
     </div>
 
     <script>
-        // ⚠️ PEGA AQUÍ TU URL DE GOOGLE APPS SCRIPT:
+        // URL de Google Apps Script configurada definitivamente:
         const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyP1vtSjOpRZFAbDB2sY8SR1AbKLnJRI_UQJ-QIwC7IxVsZejo2csnC1n-sEDOWz40O/exec";
 
         // Cambiar entre pantallas de forma fluida
@@ -191,12 +211,12 @@
                 img.onload = function () {
                     const canvas = document.createElement('canvas');
                     const ctx = canvas.getContext('2d');
-                    const MAX_WIDTH = 400;
+                    const MAX_WIDTH = 800;
                     const scaleSize = MAX_WIDTH / img.width;
                     canvas.width = MAX_WIDTH;
                     canvas.height = img.height * scaleSize;
                     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                    document.getElementById("foto").value = canvas.toDataURL('image/jpeg', 0.7);
+                    document.getElementById("foto").value = canvas.toDataURL('image/jpeg', 0.8);
                 }
                 img.src = e.target.result;
             }
@@ -264,7 +284,7 @@
                             </div>
                             <span class="resto-type">${r.tipo}</span>
                             <div class="resto-comment">${r.comentario || ''}</div>
-                            ${r.foto ? `<img src="${r.foto}" style="width:100%; border-radius:8px; margin-bottom:8px; max-height:150px; object-fit:cover;">` : ''}
+                            ${r.foto ? `<div class="resto-img-container"><img src="${r.foto}" alt="Foto de ${r.nombre}"></div>` : ''}
                             <div class="resto-footer">
                                 ${r.ubicacion ? `<a href="${r.ubicacion}" target="_blank" class="resto-link">📍 Ver en Mapa</a>` : '<span>Sin ubicación</span>'}
                             </div>
