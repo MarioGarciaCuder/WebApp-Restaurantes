@@ -11,6 +11,7 @@
         :root {
             --primary: #ff4757;
             --primary-hover: #ff6b81;
+            --pending: #ffa502;
             --bg: #f8f9fa;
             --card-bg: #ffffff;
             --text: #2f3542;
@@ -33,7 +34,8 @@
         .menu-buttons { display: flex; flex-direction: column; gap: 15px; }
         .menu-btn { background: white; border: 2px solid #dfe4ea; border-radius: 16px; padding: 20px; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.03); transition: all 0.2s; }
         .menu-btn:active { transform: scale(0.98); border-color: var(--primary); }
-        .menu-icon { font-size: 2rem; background: #fff1f2; width: 60px; height: 60px; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+        .menu-icon { font-size: 2rem; background: #fff1f2; width: 60px; height: 60px; display: flex; align-items: center; justify-content: center; border-radius: 12px; flex-shrink: 0; }
+        .menu-icon.pending-icon { background: #fff8e7; }
         .menu-text h3 { font-size: 1.1rem; color: var(--text); margin-bottom: 3px; }
         .menu-text p { font-size: 0.85rem; color: var(--gray); }
 
@@ -58,9 +60,11 @@
 
         /* Lista de restaurantes */
         .resto-item { background: white; border-radius: 10px; padding: 15px; margin-bottom: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.03); border-left: 4px solid var(--primary); }
-        .resto-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+        .resto-item.is-pending { border-left-color: var(--pending); }
+        .resto-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; gap: 10px; }
         .resto-title { font-size: 1.1rem; font-weight: bold; }
-        .resto-stars { color: #ffa502; font-size: 0.9rem; }
+        .resto-stars { color: #ffa502; font-size: 0.9rem; white-space: nowrap; }
+        .resto-badge-pending { background: #fff3cd; color: #b7791f; font-size: 0.75rem; font-weight: bold; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
         .resto-type { font-size: 0.75rem; background: #ffeaa7; color: #d35400; padding: 3px 8px; border-radius: 4px; display: inline-block; margin-bottom: 8px; }
         .resto-comment { font-size: 0.9rem; color: #57606f; margin-bottom: 10px; }
         .resto-author { font-size: 0.8rem; color: var(--gray); margin-bottom: 10px; font-style: italic; }
@@ -87,7 +91,7 @@
         .resto-footer { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; }
         .resto-link { color: #0984e3; text-decoration: none; font-weight: bold; }
         
-        #loading { text-align: center; padding: 20px; font-size: 0.9rem; color: var(--gray); }
+        .loading-msg { text-align: center; padding: 20px; font-size: 0.9rem; color: var(--gray); }
     </style>
 </head>
 <body>
@@ -108,7 +112,7 @@
                     <div class="menu-icon">➕</div>
                     <div class="menu-text">
                         <h3>Registrar Nuevo Sitio</h3>
-                        <p>Añade un restaurante, bar o cafetería</p>
+                        <p>Añade un restaurante visitado o pendiente</p>
                     </div>
                 </button>
 
@@ -117,6 +121,14 @@
                     <div class="menu-text">
                         <h3>Consultar Sitios</h3>
                         <p>Ver historial, reseñas y ubicaciones</p>
+                    </div>
+                </button>
+
+                <button class="menu-btn" onclick="cambiarVista('pending')">
+                    <div class="menu-icon pending-icon">📌</div>
+                    <div class="menu-text">
+                        <h3>Recomendaciones o pendientes de visita</h3>
+                        <p>Lista de deseos</p>
                     </div>
                 </button>
             </div>
@@ -129,6 +141,13 @@
                 <h2>Nuevo Sitio</h2>
                 <form id="restoForm">
                     <div class="form-group">
+                        <label>¿Qué vas a registrar?</label>
+                        <select id="estado" onchange="alternarPuntuacion()">
+                            <option value="visitado">✅ Sitio ya visitado (Con puntuación)</option>
+                            <option value="pendiente">📌 Recomendación / Pendiente de visitar</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
                         <label>Tu Nombre / Autor</label>
                         <input type="text" id="autor" required placeholder="Ej: Mario, Lucía...">
                     </div>
@@ -140,7 +159,7 @@
                         <label>Tipo de Comida</label>
                         <input type="text" id="tipo" required placeholder="Ej: Tapas, Italiana, Burger...">
                     </div>
-                    <div class="form-group">
+                    <div class="form-group" id="grupoPuntuacion">
                         <label>Puntuación</label>
                         <select id="puntuacion">
                             <option value="⭐⭐⭐⭐⭐">⭐⭐⭐⭐⭐ - Increíble</option>
@@ -151,7 +170,7 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label>Comentario / Plato estrella</label>
+                        <label id="labelComentario">Comentario / Plato estrella</label>
                         <textarea id="comentario" rows="2" placeholder="¿Qué tal la comida? ¿Qué recomiendas pedir?"></textarea>
                     </div>
                     <div class="form-group">
@@ -166,23 +185,35 @@
                         <input type="file" id="fotoFile" accept="image/*" onchange="comprimirImagen(this)">
                         <input type="hidden" id="foto">
                     </div>
-                    <button type="submit" class="btn" id="btnGuardar">Guardar Restaurante</button>
+                    <button type="submit" class="btn" id="btnGuardar">Guardar Sitio</button>
                 </form>
             </div>
         </div>
 
-        <!-- VISTA 3: CONSULTAR LISTADO -->
+        <!-- VISTA 3: CONSULTAR LISTADO (VISITADOS) -->
         <div id="view-list" class="view">
             <button class="btn-back" onclick="cambiarVista('menu')">⬅️ Volver al menú</button>
             <h2>Historial de Comilonas</h2>
             
-            <!-- Barra de Búsqueda -->
             <div class="search-box">
-                <input type="text" id="inputBusqueda" placeholder="🔍 Buscar por nombre, tipo, autor..." onkeyup="filtrarRestaurantes()">
+                <input type="text" id="inputBusquedaVisitados" placeholder="🔍 Buscar en visitados..." onkeyup="filtrarRestaurantes('visitados')">
             </div>
 
-            <div id="loading">Cargando restaurantes...</div>
-            <div id="listaRestaurantes"></div>
+            <div id="loadingVisitados" class="loading-msg">Cargando restaurantes...</div>
+            <div id="listaVisitados"></div>
+        </div>
+
+        <!-- VISTA 4: RECOMENDACIONES O PENDIENTES DE VISITAR -->
+        <div id="view-pending" class="view">
+            <button class="btn-back" onclick="cambiarVista('menu')">⬅️ Volver al menú</button>
+            <h2 style="color: #d35400;">📌 Pendientes de Visitar</h2>
+            
+            <div class="search-box">
+                <input type="text" id="inputBusquedaPendientes" placeholder="🔍 Buscar en pendientes..." onkeyup="filtrarRestaurantes('pendientes')">
+            </div>
+
+            <div id="loadingPendientes" class="loading-msg">Cargando recomendaciones...</div>
+            <div id="listaPendientes"></div>
         </div>
 
     </div>
@@ -190,7 +221,8 @@
     <script>
         const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyP1vtSjOpRZFAbDB2sY8SR1AbKLnJRI_UQJ-QIwC7IxVsZejo2csnC1n-sEDOWz40O/exec";
         
-        let listaGlobalRestaurantes = [];
+        let listaVisitadosGlobal = [];
+        let listaPendientesGlobal = [];
 
         // Registro del Service Worker para PWA
         if ('serviceWorker' in navigator) {
@@ -201,16 +233,39 @@
             });
         }
 
+        // Mostrar u ocultar estrellas según si ya está visitado o es pendiente
+        function alternarPuntuacion() {
+            const estado = document.getElementById("estado").value;
+            const grupoPuntuacion = document.getElementById("grupoPuntuacion");
+            const labelComentario = document.getElementById("labelComentario");
+            const inputComentario = document.getElementById("comentario");
+
+            if (estado === "pendiente") {
+                grupoPuntuacion.style.display = "none";
+                labelComentario.innerText = "¿Por qué quieres ir / Quién lo recomendó?";
+                inputComentario.placeholder = "Ej: Lo vi en Instagram, tienen unas croquetas brutales...";
+            } else {
+                grupoPuntuacion.style.display = "block";
+                labelComentario.innerText = "Comentario / Plato estrella";
+                inputComentario.placeholder = "¿Qué tal la comida? ¿Qué recomiendas pedir?";
+            }
+        }
+
         function cambiarVista(vista) {
             document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
             if (vista === 'menu') {
                 document.getElementById('view-menu').classList.add('active');
             } else if (vista === 'form') {
                 document.getElementById('view-form').classList.add('active');
+                alternarPuntuacion();
             } else if (vista === 'list') {
                 document.getElementById('view-list').classList.add('active');
-                document.getElementById('inputBusqueda').value = '';
-                cargarRestaurantes();
+                document.getElementById('inputBusquedaVisitados').value = '';
+                cargarDatos('visitados');
+            } else if (vista === 'pending') {
+                document.getElementById('view-pending').classList.add('active');
+                document.getElementById('inputBusquedaPendientes').value = '';
+                cargarDatos('pendientes');
             }
             window.scrollTo(0, 0);
         }
@@ -256,12 +311,15 @@
             btn.innerText = "Guardando...";
             btn.disabled = true;
 
+            const estado = document.getElementById("estado").value;
+            const puntuacionFinal = (estado === "pendiente") ? "⏳ Pendiente" : document.getElementById("puntuacion").value;
+
             const datos = {
                 id: "id_" + Date.now(),
                 autor: document.getElementById("autor").value,
                 nombre: document.getElementById("nombre").value,
                 tipo: document.getElementById("tipo").value,
-                puntuacion: document.getElementById("puntuacion").value,
+                puntuacion: puntuacionFinal,
                 comentario: document.getElementById("comentario").value,
                 ubicacion: document.getElementById("ubicacion").value,
                 foto: document.getElementById("foto").value || ""
@@ -273,22 +331,23 @@
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(datos)
             }).then(() => {
-                alert("¡Restaurante guardado con éxito!");
+                alert(estado === "pendiente" ? "¡Añadido a pendientes de visitar!" : "¡Restaurante guardado con éxito!");
                 document.getElementById("restoForm").reset();
                 document.getElementById("foto").value = "";
-                btn.innerText = "Guardar Restaurante";
+                btn.innerText = "Guardar Sitio";
                 btn.disabled = false;
-                cambiarVista('list');
+                cambiarVista(estado === "pendiente" ? 'pending' : 'list');
             }).catch(err => {
                 alert("Error al guardar: " + err);
-                btn.innerText = "Guardar Restaurante";
+                btn.innerText = "Guardar Sitio";
                 btn.disabled = false;
             });
         });
 
-        function cargarRestaurantes() {
-            const loading = document.getElementById("loading");
-            const contenedor = document.getElementById("listaRestaurantes");
+        function cargarDatos(tipoVista) {
+            const loading = document.getElementById(tipoVista === 'pendientes' ? "loadingPendientes" : "loadingVisitados");
+            const contenedor = document.getElementById(tipoVista === 'pendientes' ? "listaPendientes" : "listaVisitados");
+            
             loading.style.display = "block";
             contenedor.innerHTML = "";
 
@@ -296,8 +355,17 @@
                 .then(res => res.json())
                 .then(data => {
                     loading.style.display = "none";
-                    listaGlobalRestaurantes = data.reverse();
-                    mostrarHTMLRestaurantes(listaGlobalRestaurantes);
+                    const todos = data.reverse();
+                    
+                    // Separamos automáticamente según si tiene la etiqueta "⏳ Pendiente"
+                    listaPendientesGlobal = todos.filter(r => r.puntuacion === "⏳ Pendiente");
+                    listaVisitadosGlobal = todos.filter(r => r.puntuacion !== "⏳ Pendiente");
+
+                    if (tipoVista === 'pendientes') {
+                        mostrarHTMLRestaurantes(listaPendientesGlobal, "listaPendientes", true);
+                    } else {
+                        mostrarHTMLRestaurantes(listaVisitadosGlobal, "listaVisitados", false);
+                    }
                 })
                 .catch(() => {
                     loading.style.display = "none";
@@ -305,25 +373,34 @@
                 });
         }
 
-        function mostrarHTMLRestaurantes(data) {
-            const contenedor = document.getElementById("listaRestaurantes");
+        function mostrarHTMLRestaurantes(data, idContenedor, esPendiente) {
+            const contenedor = document.getElementById(idContenedor);
             contenedor.innerHTML = "";
 
             if (data.length === 0) {
-                contenedor.innerHTML = "<p style='text-align:center; color:var(--gray);'>No se encontraron sitios.</p>";
+                contenedor.innerHTML = `<p style='text-align:center; color:var(--gray);'>${esPendiente ? 'No hay sitios pendientes de visitar todavía.' : 'No se encontraron sitios visitados.'}</p>`;
                 return;
             }
 
             data.forEach(r => {
                 const div = document.createElement("div");
-                div.className = "resto-item";
+                div.className = esPendiente ? "resto-item is-pending" : "resto-item";
+                
+                const badgeDerecha = esPendiente 
+                    ? `<span class="resto-badge-pending">📌 Por visitar</span>` 
+                    : `<span class="resto-stars">${r.puntuacion || ''}</span>`;
+
+                const textoAutor = esPendiente 
+                    ? `💡 Apuntado por: ${r.autor}` 
+                    : `👤 Recomendado por: ${r.autor}`;
+
                 div.innerHTML = `
                     <div class="resto-header">
                         <span class="resto-title">${r.nombre || ''}</span>
-                        <span class="resto-stars">${r.puntuacion || ''}</span>
+                        ${badgeDerecha}
                     </div>
                     <span class="resto-type">${r.tipo || ''}</span>
-                    ${r.autor ? `<div class="resto-author">👤 Recomendado por: ${r.autor}</div>` : ''}
+                    ${r.autor ? `<div class="resto-author">${textoAutor}</div>` : ''}
                     <div class="resto-comment">${r.comentario || ''}</div>
                     ${r.foto ? `<div class="resto-img-container"><img src="${r.foto}" alt="Foto de ${r.nombre}"></div>` : ''}
                     <div class="resto-footer">
@@ -334,16 +411,21 @@
             });
         }
 
-        function filtrarRestaurantes() {
-            const texto = document.getElementById("inputBusqueda").value.toLowerCase();
-            const filtrados = listaGlobalRestaurantes.filter(r => {
+        function filtrarRestaurantes(tipoVista) {
+            const esPendiente = (tipoVista === 'pendientes');
+            const inputId = esPendiente ? "inputBusquedaPendientes" : "inputBusquedaVisitados";
+            const contenedorId = esPendiente ? "listaPendientes" : "listaVisitados";
+            const listaOrigen = esPendiente ? listaPendientesGlobal : listaVisitadosGlobal;
+
+            const texto = document.getElementById(inputId).value.toLowerCase();
+            const filtrados = listaOrigen.filter(r => {
                 const nombre = (r.nombre || "").toLowerCase();
                 const tipo = (r.tipo || "").toLowerCase();
                 const autor = (r.autor || "").toLowerCase();
                 const comentario = (r.comentario || "").toLowerCase();
                 return nombre.includes(texto) || tipo.includes(texto) || autor.includes(texto) || comentario.includes(texto);
             });
-            mostrarHTMLRestaurantes(filtrados);
+            mostrarHTMLRestaurantes(filtrados, contenedorId, esPendiente);
         }
     </script>
 </body>
