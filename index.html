@@ -829,13 +829,17 @@
             });
         });
 
+        function obtenerRegistrosActuales() {
+            return fetch(`${APPS_SCRIPT_URL}?_=${Date.now()}`, { cache: "no-store" })
+                .then(response => {
+                    if (!response.ok) throw new Error("No se pudieron leer los datos actualizados.");
+                    return response.json();
+                });
+        }
+
         function verificarActualizacion(datos) {
             const campos = ["autor", "nombre", "tipo", "puntuacion", "comentario", "ubicacion", "foto"];
-            return fetch(APPS_SCRIPT_URL)
-                .then(response => {
-                    if (!response.ok) throw new Error("No se pudo verificar el registro.");
-                    return response.json();
-                })
+            return obtenerRegistrosActuales()
                 .then(registros => {
                     const registro = registros.find(item => String(item.id) === String(datos.id));
                     const guardado = registro && campos.every(campo =>
@@ -852,8 +856,7 @@
             loading.style.display = "block";
             contenedor.innerHTML = "";
 
-            fetch(APPS_SCRIPT_URL)
-                .then(res => res.json())
+            obtenerRegistrosActuales()
                 .then(data => {
                     loading.style.display = "none";
                     const todos = data.reverse();
@@ -930,20 +933,13 @@
                 ? "pendientes"
                 : "visitados";
 
-            fetch(APPS_SCRIPT_URL, {
-                method: "POST",
-                mode: "no-cors",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "delete", id: registro.id })
-            }).then(() => fetch(APPS_SCRIPT_URL))
-            .then(response => {
-                if (!response.ok) throw new Error("No se pudo comprobar la eliminación.");
-                return response.json();
-            })
+            obtenerRegistrosActuales()
             .then(registros => {
-                if (registros.some(item => String(item.id) === String(registro.id))) {
-                    throw new Error("El sitio sigue apareciendo en la hoja.");
-                }
+                const coincidencias = registros.filter(item => String(item.id) === String(registro.id)).length;
+                if (!coincidencias) throw new Error("No se encontró el sitio en la hoja.");
+                return eliminarPorId(registro.id, coincidencias);
+            })
+            .then(() => {
                 if (tipoVista === "pendientes") {
                     listaPendientesGlobal = listaPendientesGlobal.filter(item => String(item.id) !== String(registro.id));
                 } else {
@@ -953,7 +949,24 @@
                 alert("Sitio eliminado.");
             })
             .catch(error => {
-                alert("No se pudo eliminar el sitio. Comprueba que el Apps Script esté actualizado y desplegado. " + error);
+                alert("No se pudo eliminar el sitio. Comprueba que el Apps Script desplegado admite la acción «delete». " + error);
+            });
+        }
+
+        function eliminarPorId(id, intentosRestantes) {
+            return fetch(APPS_SCRIPT_URL, {
+                method: "POST",
+                mode: "no-cors",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "delete", id: id })
+            }).then(() => obtenerRegistrosActuales())
+            .then(registros => {
+                const restantes = registros.filter(item => String(item.id) === String(id)).length;
+                if (!restantes) return;
+                if (restantes >= intentosRestantes) {
+                    throw new Error(`El ID sigue apareciendo (${restantes} fila(s)); puede haber duplicados o una versión antigua del Apps Script.`);
+                }
+                return eliminarPorId(id, restantes);
             });
         }
 
@@ -1074,8 +1087,7 @@
             loading.style.display = "block";
             notaInfo.innerText = "";
 
-            fetch(APPS_SCRIPT_URL)
-                .then(res => res.json())
+            obtenerRegistrosActuales()
                 .then(data => {
                     loading.style.display = "none";
 
