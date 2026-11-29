@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mis Restaurantes</title>
+    <!-- Enlace para la PWA -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#ff4757">
     <style>
         :root {
             --primary: #ff4757;
@@ -60,10 +63,8 @@
         .resto-stars { color: #ffa502; font-size: 0.9rem; }
         .resto-type { font-size: 0.75rem; background: #ffeaa7; color: #d35400; padding: 3px 8px; border-radius: 4px; display: inline-block; margin-bottom: 8px; }
         .resto-comment { font-size: 0.9rem; color: #57606f; margin-bottom: 10px; }
-        
-        /* Autor / Quien lo recomendó */
         .resto-author { font-size: 0.8rem; color: var(--gray); margin-bottom: 10px; font-style: italic; }
-
+        
         /* Contenedor optimizado de imágenes */
         .resto-img-container {
             width: 100%;
@@ -190,6 +191,15 @@
         const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyP1vtSjOpRZFAbDB2sY8SR1AbKLnJRI_UQJ-QIwC7IxVsZejo2csnC1n-sEDOWz40O/exec";
         
         let listaGlobalRestaurantes = [];
+
+        // Registro del Service Worker para PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(() => console.log('Service Worker registrado con éxito'))
+                    .catch(err => console.log('Error al registrar Service Worker:', err));
+            });
+        }
 
         function cambiarVista(vista) {
             document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
