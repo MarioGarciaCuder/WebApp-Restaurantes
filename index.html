@@ -121,6 +121,15 @@
         }
         .menu-btn:hover { transform: translateY(-2px); box-shadow: 0 16px 36px rgba(54, 35, 83, 0.14); }
         .menu-btn:active { transform: scale(0.97); border-color: rgba(255, 61, 97, 0.45); }
+        .menu-btn, .btn-back { --tap-feedback-shadow: 0 5px 13px rgba(255, 61, 97, 0.2); }
+        .btn-back { --tap-feedback-shadow: 0 5px 13px rgba(54, 35, 83, 0.13); }
+        .menu-btn.is-tapped, .btn-back.is-tapped { animation: tap-feedback 180ms ease-out both; }
+        @keyframes tap-feedback {
+            0% { transform: scale(1); }
+            35% { transform: scale(0.965); box-shadow: var(--tap-feedback-shadow); }
+            70% { transform: scale(1.012); }
+            100% { transform: scale(1); }
+        }
         .menu-icon {
             width: 58px;
             height: 58px;
@@ -335,7 +344,7 @@
             </div>
             
             <div class="menu-buttons">
-                <button class="menu-btn" onclick="cambiarVista('form')">
+                <button class="menu-btn" onclick="cambiarVista('form', this)">
                     <div class="menu-icon">➕</div>
                     <div class="menu-text">
                         <h3>Registrar Nuevo Sitio</h3>
@@ -343,7 +352,7 @@
                     </div>
                 </button>
 
-                <button class="menu-btn" onclick="cambiarVista('list')">
+                <button class="menu-btn" onclick="cambiarVista('list', this)">
                     <div class="menu-icon">📋</div>
                     <div class="menu-text">
                         <h3>Consultar Sitios</h3>
@@ -351,7 +360,7 @@
                     </div>
                 </button>
 
-                <button class="menu-btn" onclick="cambiarVista('pending')">
+                <button class="menu-btn" onclick="cambiarVista('pending', this)">
                     <div class="menu-icon pending-icon">📌</div>
                     <div class="menu-text">
                         <h3>Recomendaciones o pendientes de visitar</h3>
@@ -359,7 +368,7 @@
                     </div>
                 </button>
 
-                <button class="menu-btn" onclick="cambiarVista('map')">
+                <button class="menu-btn" onclick="cambiarVista('map', this)">
                     <div class="menu-icon map-icon">🗺️</div>
                     <div class="menu-text">
                         <h3>Mapa de Sitios</h3>
@@ -371,7 +380,7 @@
 
         <!-- VISTA 2: FORMULARIO DE REGISTRO -->
         <div id="view-form" class="view">
-            <button class="btn-back" onclick="cambiarVista('menu')">⬅️ Volver al menú</button>
+            <button class="btn-back" onclick="cambiarVista('menu', this)">⬅️ Volver</button>
             <div class="card">
                 <h2>Nuevo Sitio</h2>
                 <form id="restoForm">
@@ -427,7 +436,7 @@
 
         <!-- VISTA 3: CONSULTAR LISTADO (VISITADOS) -->
         <div id="view-list" class="view">
-            <button class="btn-back" onclick="cambiarVista('menu')">⬅️ Volver al menú</button>
+            <button class="btn-back" onclick="cambiarVista('menu', this)">⬅️ Volver</button>
             <h2>Historial de Comilonas</h2>
             
             <div class="search-box">
@@ -440,7 +449,7 @@
 
         <!-- VISTA 4: RECOMENDACIONES O PENDIENTES DE VISITAR -->
         <div id="view-pending" class="view">
-            <button class="btn-back" onclick="cambiarVista('menu')">⬅️ Volver al menú</button>
+            <button class="btn-back" onclick="cambiarVista('menu', this)">⬅️ Volver</button>
             <h2 style="color: #d35400;">📌 Pendientes de Visitar</h2>
             
             <div class="search-box">
@@ -454,7 +463,7 @@
         <!-- VISTA 5: MAPA GENERAL -->
         <div id="view-map" class="view">
             <div class="map-controls">
-                <button class="btn-back" style="margin-bottom: 0;" onclick="cambiarVista('menu')">⬅️ Volver</button>
+                <button class="btn-back" style="margin-bottom: 0;" onclick="cambiarVista('menu', this)">⬅️ Volver</button>
                 <button class="btn-locate" onclick="centrarEnMiUbicacion()">📍 Mi ubicación</button>
             </div>
             
@@ -478,6 +487,7 @@
         let listaPendientesGlobal = [];
         let mapaInstancia = null;
         let marcadorUsuario = null;
+        let navigationFeedbackPending = false;
 
         // Registro del Service Worker para PWA
         if ('serviceWorker' in navigator) {
@@ -505,7 +515,19 @@
             }
         }
 
-        function cambiarVista(vista) {
+        function cambiarVista(vista, botonActivado) {
+            if (botonActivado && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                if (navigationFeedbackPending) return;
+                navigationFeedbackPending = true;
+                botonActivado.classList.add('is-tapped');
+                window.setTimeout(() => {
+                    botonActivado.classList.remove('is-tapped');
+                    navigationFeedbackPending = false;
+                    cambiarVista(vista);
+                }, 180);
+                return;
+            }
+
             document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
             if (vista === 'menu') {
                 document.getElementById('view-menu').classList.add('active');
