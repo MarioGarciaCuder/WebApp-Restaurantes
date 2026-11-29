@@ -204,6 +204,42 @@
         input:focus, select:focus, textarea:focus { border-color: rgba(240, 78, 105, 0.7); background: #fff; box-shadow: 0 0 0 4px rgba(240, 78, 105, 0.1); }
         input[type="file"] { min-height: auto; padding: 10px; font-size: 0.85rem; }
         input[type="file"]::file-selector-button { margin-right: 10px; padding: 8px 11px; border: 0; border-radius: 9px; color: #59647a; background: #edf0f6; font-weight: 650; cursor: pointer; }
+        .location-search { display: flex; align-items: stretch; gap: 8px; }
+        .location-search input { flex: 1; min-width: 0; }
+        .btn-location-search {
+            flex: 0 0 auto;
+            padding: 0 16px;
+            border: 0;
+            border-radius: 13px;
+            color: #fff;
+            background: linear-gradient(135deg, #5865f2, #8b5cf6);
+            box-shadow: 0 6px 15px rgba(88, 101, 242, 0.2);
+            font-size: 0.88rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .btn-location-search:hover { box-shadow: 0 8px 18px rgba(88, 101, 242, 0.28); }
+        .btn-location-search:disabled { opacity: 0.65; cursor: wait; }
+        .location-results { display: grid; gap: 8px; margin-top: 10px; }
+        .location-results:empty { display: none; }
+        .location-result {
+            width: 100%;
+            padding: 11px 13px;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            color: var(--text);
+            background: #fff;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .location-result:hover { border-color: #b9b2f3; background: #faf9ff; }
+        .location-result-name { display: block; margin-bottom: 3px; font-size: 0.88rem; font-weight: 700; }
+        .location-result-address { display: block; color: var(--gray); font-size: 0.76rem; line-height: 1.4; }
+        .location-search-status { margin: 2px 0; color: var(--gray); font-size: 0.8rem; line-height: 1.45; }
+        .location-attribution { display: block; margin-top: 8px; color: var(--gray); font-size: 0.72rem; line-height: 1.5; }
+        .location-attribution a { color: #5865c8; text-decoration: underline; text-underline-offset: 2px; }
         .btn {
             width: 100%;
             padding: 14px 18px;
@@ -336,6 +372,8 @@
             .container { padding-right: 14px; padding-left: 14px; }
             .menu-buttons { gap: 10px; }
             .menu-btn { min-height: 96px; padding: 13px 12px; }
+            .location-search { gap: 6px; }
+            .btn-location-search { padding-right: 12px; padding-left: 12px; }
             .resto-item { padding: 14px; }
         }
         @media (min-width: 520px) {
@@ -439,10 +477,23 @@
                         <textarea id="comentario" rows="2" placeholder="¿Qué tal la comida? ¿Qué recomiendas pedir?"></textarea>
                     </div>
                     <div class="form-group">
-                        <label>Ubicación (Coordenadas o Enlace Google Maps)</label>
+                        <label for="busquedaUbicacion">Buscar restaurante o dirección</label>
+                        <div class="location-search">
+                            <input type="search" id="busquedaUbicacion" placeholder="Ej: Casa Pepe, Sevilla" oninput="limpiarResultadosUbicacion()">
+                            <button type="button" class="btn-location-search" id="btnBuscarUbicacion" onclick="buscarUbicacion()">Buscar</button>
+                        </div>
+                        <div id="resultadosUbicacion" class="location-results" role="region" aria-label="Resultados de búsqueda" aria-live="polite"></div>
+                        <small class="location-attribution">
+                            La búsqueda envía el texto a <a href="https://nominatim.openstreetmap.org/" target="_blank" rel="noopener">Nominatim</a>.
+                            Datos © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.
+                            <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Política de uso</a>
+                        </small>
+                    </div>
+                    <div class="form-group">
+                        <label for="ubicacion">Ubicación guardada (enlace o coordenadas)</label>
                         <div style="display: flex; gap: 8px;">
-                            <input type="text" id="ubicacion" placeholder="Usa 📍 para guardar en el mapa">
-                            <button type="button" class="btn-locate" onclick="obtenerUbicacion()">📍</button>
+                            <input type="text" id="ubicacion" placeholder="Busca un lugar, pega un enlace o usa 📍">
+                            <button type="button" class="btn-locate" title="Usar mi ubicación actual" aria-label="Usar mi ubicación actual" onclick="obtenerUbicacion()">📍</button>
                         </div>
                     </div>
                     <div class="form-group">
@@ -503,12 +554,15 @@
 
     <script>
         const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyP1vtSjOpRZFAbDB2sY8SR1AbKLnJRI_UQJ-QIwC7IxVsZejo2csnC1n-sEDOWz40O/exec";
+        const GEOCODING_SEARCH_URL = "https://nominatim.openstreetmap.org/search";
         
         let listaVisitadosGlobal = [];
         let listaPendientesGlobal = [];
         let mapaInstancia = null;
         let marcadorUsuario = null;
         let navigationFeedbackPending = false;
+        let ultimaBusquedaGeografica = 0;
+        const cacheBusquedaGeografica = new Map();
 
         // Registro del Service Worker para PWA
         if ('serviceWorker' in navigator) {
@@ -542,6 +596,7 @@
             document.getElementById("foto").value = "";
             document.getElementById("formTitle").innerText = "Nuevo Sitio";
             document.getElementById("btnGuardar").innerText = "Guardar Sitio";
+            limpiarResultadosUbicacion();
             alternarPuntuacion();
         }
 
@@ -589,12 +644,125 @@
                     const lat = position.coords.latitude;
                     const lon = position.coords.longitude;
                     document.getElementById("ubicacion").value = `https://maps.google.com/?q=${lat},${lon}`;
+                    document.getElementById("busquedaUbicacion").value = "";
+                    mostrarEstadoBusquedaUbicacion("Se usará tu ubicación actual.");
                 }, () => {
                     alert("No se pudo obtener la ubicación. Comprueba los permisos de tu móvil.");
                 });
             } else {
                 alert("La geolocalización no está soportada en tu navegador.");
             }
+        }
+
+        function limpiarResultadosUbicacion() {
+            document.getElementById("resultadosUbicacion").innerHTML = "";
+        }
+
+        function mostrarEstadoBusquedaUbicacion(mensaje) {
+            const resultados = document.getElementById("resultadosUbicacion");
+            resultados.innerHTML = "";
+            const estado = document.createElement("p");
+            estado.className = "location-search-status";
+            estado.textContent = mensaje;
+            resultados.appendChild(estado);
+        }
+
+        function mostrarResultadosUbicacion(resultadosEncontrados) {
+            const contenedor = document.getElementById("resultadosUbicacion");
+            contenedor.innerHTML = "";
+
+            if (!resultadosEncontrados.length) {
+                mostrarEstadoBusquedaUbicacion("No encontré resultados. Prueba con el nombre y la ciudad o con una dirección cercana.");
+                return;
+            }
+
+            resultadosEncontrados.forEach(resultado => {
+                const opcion = document.createElement("button");
+                opcion.type = "button";
+                opcion.className = "location-result";
+
+                const nombre = document.createElement("span");
+                nombre.className = "location-result-name";
+                nombre.textContent = resultado.name || resultado.display_name.split(",")[0];
+
+                const direccion = document.createElement("span");
+                direccion.className = "location-result-address";
+                direccion.textContent = resultado.display_name;
+
+                opcion.append(nombre, direccion);
+                opcion.addEventListener("click", () => seleccionarUbicacion(resultado));
+                contenedor.appendChild(opcion);
+            });
+        }
+
+        async function buscarUbicacion() {
+            const entrada = document.getElementById("busquedaUbicacion");
+            const boton = document.getElementById("btnBuscarUbicacion");
+            const consulta = entrada.value.trim();
+
+            if (consulta.length < 3) {
+                mostrarEstadoBusquedaUbicacion("Escribe al menos 3 caracteres para buscar.");
+                return;
+            }
+
+            const claveCache = consulta.toLocaleLowerCase();
+            if (cacheBusquedaGeografica.has(claveCache)) {
+                mostrarResultadosUbicacion(cacheBusquedaGeografica.get(claveCache));
+                return;
+            }
+
+            boton.disabled = true;
+            boton.textContent = "Buscando...";
+            mostrarEstadoBusquedaUbicacion("Buscando lugares…");
+
+            try {
+                const espera = Math.max(0, 1000 - (Date.now() - ultimaBusquedaGeografica));
+                if (espera > 0) {
+                    await new Promise(resolve => window.setTimeout(resolve, espera));
+                }
+
+                ultimaBusquedaGeografica = Date.now();
+                const parametros = new URLSearchParams({
+                    format: "jsonv2",
+                    addressdetails: "1",
+                    limit: "5",
+                    "accept-language": "es",
+                    q: consulta
+                });
+                const respuesta = await fetch(`${GEOCODING_SEARCH_URL}?${parametros.toString()}`, {
+                    headers: { "Accept": "application/json" },
+                    referrerPolicy: "strict-origin-when-cross-origin"
+                });
+
+                if (!respuesta.ok) throw new Error(`El servicio respondió con estado ${respuesta.status}.`);
+                const resultados = await respuesta.json();
+                if (entrada.value.trim() !== consulta) return;
+
+                cacheBusquedaGeografica.set(claveCache, resultados);
+                mostrarResultadosUbicacion(resultados);
+            } catch (error) {
+                console.error("Error al buscar ubicaciones:", error);
+                if (entrada.value.trim() === consulta) {
+                    mostrarEstadoBusquedaUbicacion("No se pudo completar la búsqueda. Comprueba tu conexión e inténtalo de nuevo.");
+                }
+            } finally {
+                boton.disabled = false;
+                boton.textContent = "Buscar";
+            }
+        }
+
+        function seleccionarUbicacion(resultado) {
+            const lat = Number(resultado.lat);
+            const lon = Number(resultado.lon);
+            if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+                mostrarEstadoBusquedaUbicacion("El resultado no contiene coordenadas válidas.");
+                return;
+            }
+
+            const nombre = resultado.name || resultado.display_name.split(",")[0];
+            document.getElementById("busquedaUbicacion").value = nombre;
+            document.getElementById("ubicacion").value = `https://maps.google.com/?q=${lat},${lon}`;
+            mostrarEstadoBusquedaUbicacion(`Ubicación seleccionada: ${resultado.display_name}`);
         }
 
         function comprimirImagen(input) {
@@ -737,6 +905,7 @@
             }
 
             document.getElementById("restoForm").reset();
+            limpiarResultadosUbicacion();
             document.getElementById("registroId").value = registro.id;
             document.getElementById("autor").value = registro.autor || "";
             document.getElementById("nombre").value = registro.nombre || "";
