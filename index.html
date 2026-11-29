@@ -48,7 +48,7 @@
         .btn { background: var(--primary); color: white; border: none; width: 100%; padding: 14px; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: opacity 0.2s; }
         .btn:active { opacity: 0.8; }
         
-        /* Buscador y Filtros */
+        /* Buscador */
         .search-box { margin-bottom: 15px; }
         .search-box input { width: 100%; padding: 12px 15px; border: 1px solid #dfe4ea; border-radius: 10px; font-size: 0.95rem; outline: none; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.02); }
         .search-box input:focus { border-color: var(--primary); }
@@ -61,6 +61,9 @@
         .resto-type { font-size: 0.75rem; background: #ffeaa7; color: #d35400; padding: 3px 8px; border-radius: 4px; display: inline-block; margin-bottom: 8px; }
         .resto-comment { font-size: 0.9rem; color: #57606f; margin-bottom: 10px; }
         
+        /* Autor / Quien lo recomendó */
+        .resto-author { font-size: 0.8rem; color: var(--gray); margin-bottom: 10px; font-style: italic; }
+
         /* Contenedor optimizado de imágenes */
         .resto-img-container {
             width: 100%;
@@ -125,6 +128,10 @@
                 <h2>Nuevo Sitio</h2>
                 <form id="restoForm">
                     <div class="form-group">
+                        <label>Tu Nombre / Autor</label>
+                        <input type="text" id="autor" required placeholder="Ej: Mario, Lucía...">
+                    </div>
+                    <div class="form-group">
                         <label>Nombre del Restaurante</label>
                         <input type="text" id="nombre" required placeholder="Ej: Casa Pepe">
                     </div>
@@ -170,7 +177,7 @@
             
             <!-- Barra de Búsqueda -->
             <div class="search-box">
-                <input type="text" id="inputBusqueda" placeholder="🔍 Buscar por nombre, tipo o comentario..." onkeyup="filtrarRestaurantes()">
+                <input type="text" id="inputBusqueda" placeholder="🔍 Buscar por nombre, tipo, autor..." onkeyup="filtrarRestaurantes()">
             </div>
 
             <div id="loading">Cargando restaurantes...</div>
@@ -182,7 +189,7 @@
     <script>
         const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyP1vtSjOpRZFAbDB2sY8SR1AbKLnJRI_UQJ-QIwC7IxVsZejo2csnC1n-sEDOWz40O/exec";
         
-        let listaGlobalRestaurantes = []; // Almacena los datos para filtrar sin recargar
+        let listaGlobalRestaurantes = [];
 
         function cambiarVista(vista) {
             document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
@@ -241,6 +248,7 @@
 
             const datos = {
                 id: "id_" + Date.now(),
+                autor: document.getElementById("autor").value,
                 nombre: document.getElementById("nombre").value,
                 tipo: document.getElementById("tipo").value,
                 puntuacion: document.getElementById("puntuacion").value,
@@ -278,7 +286,7 @@
                 .then(res => res.json())
                 .then(data => {
                     loading.style.display = "none";
-                    listaGlobalRestaurantes = data.reverse(); // Guardamos los datos en memoria
+                    listaGlobalRestaurantes = data.reverse();
                     mostrarHTMLRestaurantes(listaGlobalRestaurantes);
                 })
                 .catch(() => {
@@ -305,6 +313,7 @@
                         <span class="resto-stars">${r.puntuacion || ''}</span>
                     </div>
                     <span class="resto-type">${r.tipo || ''}</span>
+                    ${r.autor ? `<div class="resto-author">👤 Recomendado por: ${r.autor}</div>` : ''}
                     <div class="resto-comment">${r.comentario || ''}</div>
                     ${r.foto ? `<div class="resto-img-container"><img src="${r.foto}" alt="Foto de ${r.nombre}"></div>` : ''}
                     <div class="resto-footer">
@@ -315,14 +324,14 @@
             });
         }
 
-        // Función de filtrado instantáneo
         function filtrarRestaurantes() {
             const texto = document.getElementById("inputBusqueda").value.toLowerCase();
             const filtrados = listaGlobalRestaurantes.filter(r => {
                 const nombre = (r.nombre || "").toLowerCase();
                 const tipo = (r.tipo || "").toLowerCase();
+                const autor = (r.autor || "").toLowerCase();
                 const comentario = (r.comentario || "").toLowerCase();
-                return nombre.includes(texto) || tipo.includes(texto) || comentario.includes(texto);
+                return nombre.includes(texto) || tipo.includes(texto) || autor.includes(texto) || comentario.includes(texto);
             });
             mostrarHTMLRestaurantes(filtrados);
         }
